@@ -1169,7 +1169,7 @@
     var GH_USER = 'gdacoff';
     var README_URL = 'https://raw.githubusercontent.com/' + GH_USER + '/' + GH_USER + '/main/README.md';
     var REPOS_URL = 'https://api.github.com/users/' + GH_USER + '/repos?per_page=100&sort=pushed';
-    var CACHE_KEY = 'gdacoff_gh_sync_v2';
+    var CACHE_KEY = 'gdacoff_gh_sync_v3';
     var CACHE_TTL = 15 * 60 * 1000;
 
     function repoKeyFromUrl(u) {
@@ -1230,12 +1230,14 @@
           inferredType = rawName.slice(0, dashIdx).replace(/\(minecraft\)/ig, '').trim() || 'Project';
           title = rawName.slice(dashIdx + 3).trim();
         }
+        var descAlt = cells[1].match(/alt="([^"]+)"/i);
+        var cleanDesc = (descAlt ? descAlt[1] : cells[1].replace(/<[^>]+>/g, '')).replace(/\*\*/g, '').trim();
         var st = parseStatus(cells[2]);
         rows.push({
           repoKey: repoKeyFromUrl(url),
           title: title,
           type: inferredType,
-          desc: cells[1].replace(/\*\*/g, '').trim(),
+          desc: cleanDesc,
           status: st.status,
           statusLabel: st.statusLabel,
           url: url
