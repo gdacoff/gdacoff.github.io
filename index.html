@@ -1207,10 +1207,18 @@
         if (line.indexOf('|') !== 0) return;
         var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
         if (cells.length < 3 || /^:?-{2,}/.test(cells[0]) || /^name$/i.test(cells[0])) return;
-        var linkMatch = cells[0].match(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/);
-        if (!linkMatch) return;
-        var rawName = linkMatch[1].replace(/\*\*/g, '').trim();
-        var url = safeUrl(linkMatch[2]);
+        var rawName = '', url = '';
+        var htmlLink = cells[0].match(/href="(https?:\/\/github\.com\/[^"]+)"/i);
+        if (htmlLink) {
+          url = safeUrl(htmlLink[1]);
+          var altMatch = cells[0].match(/alt="([^"]+)"/i);
+          rawName = altMatch ? altMatch[1].trim() : cells[0].replace(/<[^>]+>/g, '').trim();
+        } else {
+          var linkMatch = cells[0].match(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/);
+          if (!linkMatch) return;
+          rawName = linkMatch[1].replace(/\*\*/g, '').trim();
+          url = safeUrl(linkMatch[2]);
+        }
         if (!url) return;
         var title = rawName;
         var inferredType = 'Project';
