@@ -1169,7 +1169,7 @@
     var GH_USER = 'gdacoff';
     var README_URL = 'https://raw.githubusercontent.com/' + GH_USER + '/' + GH_USER + '/main/README.md';
     var REPOS_URL = 'https://api.github.com/users/' + GH_USER + '/repos?per_page=100&sort=pushed';
-    var CACHE_KEY = 'gdacoff_gh_sync_v1';
+    var CACHE_KEY = 'gdacoff_gh_sync_v2';
     var CACHE_TTL = 15 * 60 * 1000;
 
     function repoKeyFromUrl(u) {
@@ -1191,7 +1191,10 @@
     }
 
     function parseStatus(raw) {
-      var clean = String(raw || '').replace(/[^\x20-\x7E]/g, '').trim();
+      var str = String(raw || '');
+      var altM = str.match(/alt="([^"]+)"/i);
+      if (altM) str = altM[1];
+      var clean = str.replace(/<[^>]+>/g, '').replace(/[^\x20-\x7E]/g, '').trim();
       var low = clean.toLowerCase();
       if (low.indexOf('beta') >= 0) return { status: 'beta', statusLabel: clean || 'Completed (Beta)' };
       if (low.indexOf('complete') >= 0 || low.indexOf('done') >= 0 || low.indexOf('release') >= 0) return { status: 'done', statusLabel: clean || 'Completed' };
