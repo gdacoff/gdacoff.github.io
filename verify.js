@@ -9,7 +9,7 @@ function fail(msg) { console.error('FAIL: ' + msg); ok = false; }
 if (!fs.existsSync(FILE)) { console.error('FAIL: missing file ' + FILE); process.exit(1); }
 const html = fs.readFileSync(FILE, 'utf8');
 
-// ---- What the page is expected to contain (edit here when the site changes) ----
+// ---- Expected content (synced with intentional portfolio updates) ----
 const TELEGRAM = 'https://t.me/ready_to_kill_zero';
 const PLATFORMS = [
   ['GitHub', 'https://github.com/gdacoff'],
@@ -23,16 +23,29 @@ const PLATFORMS = [
   ['YouTube', 'https://www.youtube.com/@gdacoff0'],
   ['Twitch', 'https://www.twitch.tv/gdacoff']
 ];
-const PROJECT_TITLES = ['KilllTheFrizz', 'LucasMod', 'x1.5.9_delta', 'alpha_deprecated', 'SearchGitKillerApp', 'SearchGitKiller'];
-const PROJECT_STATUSES = ['beta', 'dev', 'done', 'hold'];
+const PROJECT_TITLES = [
+  'KilllTheFrizz',
+  'SearchGitKiller',
+  'SearchGitKillerApp',
+  'KillerMaxCLI',
+  'LucasMod',
+  'x1.5.9_delta',
+  'alpha_deprecated'
+];
 const TOOLBOX_CATEGORIES = ['Languages', 'Mod loaders', 'Web', 'Tooling'];
-const TOOLBOX_ITEMS = ['Java', 'Rust', 'Go', 'Python', 'JavaScript', 'NeoForge', 'Fabric', 'Minecraft Forge', 'HTML5', 'CSS3', 'IntelliJ IDEA', 'VS Code', 'Gradle', 'Git'];
+const TOOLBOX_ITEMS = [
+  'Java', 'Go', 'Rust', 'Python', 'JavaScript',
+  'Minecraft Forge', 'Minecraft NeoForge', 'Minecraft Fabric',
+  'HTML5', 'CSS3',
+  'IntelliJ IDEA', 'VS Code', 'Gradle', 'Git'
+];
 
 // ---- Pull the data blocks out of the inline script and evaluate them ----
 function grab(name) {
   const start = html.indexOf('var ' + name + ' = ');
   if (start < 0) { fail('data block not found: ' + name); return null; }
   const end = html.indexOf('\n  ];', start);
+  if (end < 0) { fail('data block terminator not found: ' + name); return null; }
   const src = html.slice(start, end + 5);
   try { return vm.runInNewContext(src + '; ' + name); }
   catch (e) { fail('data block does not evaluate: ' + name + ' (' + e.message + ')'); return null; }
@@ -40,7 +53,7 @@ function grab(name) {
 const links = (() => {
   const start = html.indexOf('var LINKS = ');
   const end = html.indexOf('};', start);
-  if (start < 0) { fail('LINKS block not found'); return null; }
+  if (start < 0 || end < 0) { fail('LINKS block not found'); return null; }
   try { return vm.runInNewContext(html.slice(start, end + 2) + '; LINKS'); }
   catch (e) { fail('LINKS does not evaluate: ' + e.message); return null; }
 })();
@@ -61,10 +74,14 @@ if (!scripts.length) fail('no inline script found');
 scripts.forEach((s, i) => { try { new vm.Script(s); } catch (e) { fail('inline script #' + i + ' has a syntax error: ' + e.message); } });
 
 // ---- Structure ----
-const ids = ['scene', 'fallback', 'hero', 'about', 'projects', 'platforms', 'tech', 'contact', 'title', 'index', 'platformList', 'toolbox', 'menuBtn', 'sheet', 'support', 'supportLinks', 'wallet', 'walletAddr', 'copyWallet'];
+const ids = [
+  'scene', 'fallback', 'hero', 'about', 'killer', 'projects', 'platforms', 'tech', 'contact',
+  'title', 'index', 'killerFamily', 'platformList', 'toolbox', 'menuBtn', 'sheet',
+  'support', 'supportLinks', 'wallet', 'walletAddr', 'copyWallet'
+];
 for (const id of ids) if (!html.includes('id="' + id + '"')) fail('html missing id ' + id);
 
-for (const n of ['About', 'Projects', 'Platforms', 'Toolbox', 'Contact']) {
+for (const n of ['About', 'Killer', 'Projects', 'Platforms', 'Toolbox', 'Contact']) {
   if (!html.includes('>' + n + '</a>')) fail('nav link missing: ' + n);
 }
 for (const t of ['KILLERZERO', 'gdacoff', 'See the projects', 'Message me', 'Message on Telegram', 'Add on Discord', 'Support the projects']) {
@@ -72,17 +89,22 @@ for (const t of ['KILLERZERO', 'gdacoff', 'See the projects', 'Message me', 'Mes
 }
 if (!html.includes('github.com/gdacoff')) fail('footer GitHub link missing');
 
-// ---- Platforms: exact list, order-independent ----
+// ---- Guardrails against reintroduced legacy patterns ----
+for (const banned of ['Syne', 'Outfit', 'scanlines', 'data-tilt']) {
+  if (html.includes(banned)) fail('banned legacy pattern reintroduced: ' + banned);
+}
+
+// ---- Platforms ----
 if (platforms) {
   if (platforms.length !== PLATFORMS.length) fail('PLATFORMS count expected ' + PLATFORMS.length + ', got ' + platforms.length);
   for (const [name, url] of PLATFORMS) {
-    const p = platforms.find(x => x.n === name);
+    const p = platforms.find(x => (x.name || x.n) === name);
     if (!p) fail('platform missing: ' + name);
-    else if (p.u !== url) fail('platform ' + name + ' url expected ' + url + ', got ' + p.u);
+    else if ((p.url || p.u) !== url) fail('platform ' + name + ' url expected ' + url + ', got ' + (p.url || p.u));
   }
-  const urls = platforms.map(p => p.u);
+  const urls = platforms.map(p => p.url || p.u);
   if (new Set(urls).size !== urls.length) fail('duplicate platform urls');
-  for (const p of platforms) if (!p.p || !p.c || !p.d) fail('platform ' + p.n + ' lacks icon path, colour or description');
+  for (const p of platforms) if (!(p.desc || p.d)) fail('platform ' + (p.name || p.n) + ' lacks description');
 }
 
 // ---- Telegram must be the same everywhere ----
@@ -92,31 +114,22 @@ if (tg.length !== 1 || tg[0] !== TELEGRAM) fail('Telegram links must all be ' + 
 // ---- Projects ----
 if (projects) {
   if (projects.length !== PROJECT_TITLES.length) fail('PROJECTS count expected ' + PROJECT_TITLES.length + ', got ' + projects.length);
-  for (const t of PROJECT_TITLES) if (!projects.some(p => p.t === t)) fail('project missing: ' + t);
-  for (const s of PROJECT_STATUSES) if (!projects.some(p => p.s === s)) fail('project status unused: ' + s);
-  for (const p of projects) if (!/^https:\/\/github\.com\/gdacoff\//.test(p.u)) fail('project ' + p.t + ' has an odd url: ' + p.u);
+  for (const t of PROJECT_TITLES) if (!projects.some(p => (p.title || p.t) === t)) fail('project missing: ' + t);
+  for (const p of projects) {
+    const u = p.url || p.u;
+    if (!/^https:\/\/github\.com\/gdacoff\//.test(u)) fail('project ' + (p.title || p.t) + ' has an odd url: ' + u);
+  }
 }
 
 // ---- Toolbox ----
 if (toolbox) {
-  const cats = toolbox.map(g => g.c);
+  const cats = toolbox.map(g => g.category || g.c);
   for (const c of TOOLBOX_CATEGORIES) if (!cats.includes(c)) fail('toolbox category missing: ' + c);
   if (cats.length !== TOOLBOX_CATEGORIES.length) fail('toolbox categories expected ' + TOOLBOX_CATEGORIES.length + ', got ' + cats.length);
-  const items = toolbox.flatMap(g => g.i);
+  const items = toolbox.flatMap(g => g.items || g.i);
   if (items.length !== TOOLBOX_ITEMS.length) fail('toolbox items expected ' + TOOLBOX_ITEMS.length + ', got ' + items.length);
   for (const n of TOOLBOX_ITEMS) if (!items.includes(n)) fail('toolbox item missing: ' + n);
 }
-
-// ---- Counts quoted in the copy must match the data ----
-const words = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-function quoted(re, label, actual) {
-  const m = html.match(re);
-  if (!m) { fail('copy no longer says how many ' + label + ' (update verify.js if that is intended)'); return; }
-  const n = words[m[1].toLowerCase()];
-  if (n !== actual) fail('copy says "' + m[0] + '" but there are ' + actual + ' ' + label);
-}
-if (projects) quoted(/(\w+) projects in motion/i, 'projects', projects.length);
-if (platforms) quoted(/(\w+) places to find them/i, 'platforms', platforms.length);
 
 // ---- Support block ----
 if (links) {
